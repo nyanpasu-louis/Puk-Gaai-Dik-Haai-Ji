@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#05070c" />
+  <title>公路之王 · 夜行高速</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ===================== HUD ===================== -->
+  <div id="hud" class="hidden">
+    <!-- top status bar -->
+    <div id="top-bar">
+      <div class="panel status-panel">
+        <div class="stat">
+          <span class="stat-label">场景</span>
+          <span class="stat-value" id="stat-scene">沈海高速 · 夜间</span>
+        </div>
+        <div class="stat-sep"></div>
+        <div class="stat">
+          <span class="stat-label">行驶里程</span>
+          <span class="stat-value mono" id="stat-distance">0.00 km</span>
+        </div>
+        <div class="stat-sep"></div>
+        <div class="stat">
+          <span class="stat-label">车辆完好度</span>
+          <span class="stat-value mono" id="stat-integrity">100%</span>
+          <div class="integrity-track"><i id="integrity-fill"></i></div>
+        </div>
+      </div>
+
+      <div id="rear-view">
+        <div id="rear-view-window"></div>
+        <span class="mirror-label">后视 · REAR VIEW</span>
+      </div>
+    </div>
+
+    <!-- left: key hints -->
+    <aside id="left-controls" class="panel side-panel">
+      <div class="panel-title"><span>灯光 / 喇叭</span><small>Alt+K 隐藏</small></div>
+      <button class="key-row" data-action="low">
+        <span class="keycap">L</span><span class="row-label">近光灯</span><i class="lamp-dot"></i>
+      </button>
+      <button class="key-row" data-action="hazard">
+        <span class="keycap">J</span><span class="row-label">双闪灯</span><i class="lamp-dot"></i>
+      </button>
+      <button class="key-row" data-action="high">
+        <span class="keycap">K</span><span class="row-label">远光灯</span><i class="lamp-dot"></i>
+      </button>
+      <button class="key-row" data-action="horn">
+        <span class="keycap">H</span><span class="row-label">喇叭</span><i class="lamp-dot"></i>
+      </button>
+      <div class="panel-foot">
+        <span><b>W/S</b> 前进/后退 · <b>P</b> 驻车锁定</span>
+        <span><b>A/D</b> 转向 · <b>Space</b> 手刹</span>
+        <span><b>1-4</b> 档位 · <b>C</b> 视角</span>
+      </div>
+    </aside>
+
+    <!-- right: camera + emotes -->
+    <aside id="right-controls" class="side-panel">
+      <div class="panel cam-panel">
+        <div class="panel-title"><span>视角</span><small>C 切换</small></div>
+        <button class="wide-btn" data-action="camera">
+          <span id="camera-mode-label">第一人称</span><span class="keycap">C</span>
+        </button>
+      </div>
+      <div class="panel emote-panel">
+        <div class="panel-title"><span>互动</span><small>5-8</small></div>
+        <div class="emote-grid">
+          <button class="emote-btn" data-emote="wave"><span class="emoji">👋</span><span>打招呼</span></button>
+          <button class="emote-btn" data-emote="like"><span class="emoji">👍</span><span>点赞</span></button>
+          <button class="emote-btn" data-emote="taunt"><span class="emoji">😤</span><span>挑衅</span></button>
+          <button class="emote-btn" data-emote="horn"><span class="emoji">📣</span><span>鸣笛</span></button>
+        </div>
+      </div>
+    </aside>
+
+    <div id="emote-layer"></div>
+    <div id="damage-vignette"></div>
+    <div id="toast"></div>
+
+    <!-- bottom cockpit -->
+    <div id="cockpit">
+      <div class="cockpit-scrim"></div>
+
+      <div class="cluster panel">
+        <canvas id="speedo" width="320" height="320"></canvas>
+        <div id="gear-strip">
+          <button data-gear="P">P</button>
+          <button data-gear="R">R</button>
+          <button data-gear="N">N</button>
+          <button data-gear="D" class="active">D</button>
+        </div>
+      </div>
+
+      <div id="wheel-wrap">
+        <svg id="steering-wheel" viewBox="0 0 300 300" aria-label="方向盘">
+          <defs>
+            <radialGradient id="rim-grad" cx="50%" cy="42%" r="62%">
+              <stop offset="0%" stop-color="#4a505c"/>
+              <stop offset="55%" stop-color="#2a2f38"/>
+              <stop offset="100%" stop-color="#14171d"/>
+            </radialGradient>
+            <radialGradient id="hub-grad" cx="50%" cy="38%" r="70%">
+              <stop offset="0%" stop-color="#333944"/>
+              <stop offset="100%" stop-color="#14171d"/>
+            </radialGradient>
+            <linearGradient id="spoke-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3a404b"/>
+              <stop offset="100%" stop-color="#191d24"/>
+            </linearGradient>
+          </defs>
+          <circle cx="150" cy="150" r="126" fill="none" stroke="#0b0d12" stroke-width="34" opacity="0.85"/>
+          <circle cx="150" cy="150" r="126" fill="none" stroke="url(#rim-grad)" stroke-width="27"/>
+          <circle cx="150" cy="150" r="112" fill="none" stroke="#5a6170" stroke-width="1.5" opacity="0.55"/>
+          <circle cx="150" cy="150" r="140" fill="none" stroke="#5a6170" stroke-width="1" opacity="0.25"/>
+          <rect x="26" y="142" width="112" height="17" rx="8" fill="url(#spoke-grad)"/>
+          <rect x="162" y="142" width="112" height="17" rx="8" fill="url(#spoke-grad)"/>
+          <rect x="141" y="150" width="18" height="104" rx="9" fill="url(#spoke-grad)"/>
+          <circle cx="150" cy="150" r="50" fill="url(#hub-grad)" stroke="#464d5a" stroke-width="1.5"/>
+          <circle cx="150" cy="150" r="20" fill="#1a1e25" stroke="#565e6d" stroke-width="1.5"/>
+          <circle cx="150" cy="150" r="7" fill="#ffc46b" opacity="0.85"/>
+          <circle cx="150" cy="30" r="5" fill="#ffc46b" opacity="0.9"/>
+        </svg>
+        <div class="wheel-hint">拖动方向盘 / A · D</div>
+      </div>
+
+      <div class="pedal-panel">
+        <button id="pedal-reverse" class="pedal reverse" data-pedal="reverse">
+          <span class="pedal-face"></span>
+          <span class="pedal-label">后退<small>S</small></span>
+        </button>
+        <button id="pedal-throttle" class="pedal throttle" data-pedal="throttle">
+          <span class="pedal-face"></span>
+          <span class="pedal-label">油门<small>W</small></span>
+        </button>
+        <div class="pedal-side">
+          <button id="handbrake" class="handbrake-btn" data-action="handbrake">手刹<small>Space</small></button>
+          <button class="mini-btn" data-action="mute">静音<small>M</small></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== START SCREEN ===================== -->
+  <div id="start-screen" class="screen">
+    <div class="screen-card scene-menu-card">
+      <div class="eyebrow">公路之王</div>
+      <h1>选择驾驶场景</h1>
+
+      <div id="scene-selection">
+        <div id="scene-options" role="group" aria-label="驾驶场景"></div>
+        <p id="scene-details" aria-live="polite"></p>
+      </div>
+
+      <button id="btn-start" class="primary-btn">进入场景</button>
+      <p class="foot-note">W 前进 · S 后退 · A/D 转向 · C 切换视角</p>
+    </div>
+  </div>
+
+  <!-- ===================== PAUSE SCREEN ===================== -->
+  <div id="pause-screen" class="screen hidden">
+    <div class="screen-card compact">
+      <div class="eyebrow">PAUSED</div>
+      <h2>已暂停</h2>
+      <p class="lede">调整好坐姿，继续夜行。</p>
+      <div class="button-row">
+        <button id="btn-resume" class="primary-btn">继续驾驶</button>
+        <button id="btn-restart" class="ghost-btn">重新开始</button>
+      </div>
+      <p class="foot-note">Esc 继续 / 暂停</p>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
